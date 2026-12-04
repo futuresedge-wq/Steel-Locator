@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steel Piece Locator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, job-site practical, big readable marks for a guy with gloves on
+   IDEA: a stamped steel erection tag, the piece mark is the hero
+   PICTURE: the 3D frame with the scanned piece lit in safety orange
+   COLOUR and TYPE: white/charcoal, safety orange accent, steel-blue for connecting pieces; Barlow Condensed marks + Barlow body
+   LAYOUT: tag card + 3D side by side on desktop, stacked tag, model, details on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16191c,#eceef0);--mute:light-dark(#5b636b,#9aa3ab);--line:light-dark(#dde1e5,#2b3035);--panel:light-dark(#f3f5f7,#1b1f23);--or:#f26a1b;--bl:light-dark(#2f6f93,#5aa3cc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.mk{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:32px;line-height:1.05}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);color:inherit;text-decoration:none;font-weight:600}
+nav a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header>
+  <div><h1 class="mk">Steel piece locator</h1><p>Demo job 1042 · sample 2-storey frame (made up for this demo)</p></div>
+  <nav><a href="#site" id="tSite" class="on">Site scan</a><a href="#tags" id="tTags">QR tags</a></nav>
+</header>
+
+<style>
+#site{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0;min-height:calc(100vh - 80px)}
+.card{padding:20px max(3vw,14px);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.tag{position:relative;background:var(--or);color:#fff;border-radius:10px;padding:16px 18px 18px}
+.tag::after{content:"";position:absolute;top:14px;right:14px;width:16px;height:16px;border-radius:50%;background:var(--bg)}
+.tag small{font-size:14px;opacity:.9}
+.tag .big{font-size:clamp(56px,14vw,84px);line-height:.95;margin:2px 0 6px}
+.tag .where{font-size:18px;font-weight:600;line-height:1.3}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,var(--bl) 16%,transparent);color:var(--bl);font-weight:600;text-decoration:none}
+label.pick{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
+.view{position:relative;min-height:420px;background:var(--panel)}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 10px;border-radius:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
+@media(max-width:760px){#site{grid-template-columns:1fr}.card{border-right:0;order:0}.view{order:1;height:58vh;min-height:340px}.more{order:2;padding:16px 14px}}
+</style>
+<main id="site">
+  <section class="card" id="card">
+    <div class="tag"><small>Piece mark</small><div class="big mk" id="pm">—</div><div class="where" id="pw">Scan a tag or pick a piece</div></div>
+    <dl id="det"></dl>
+    <div><div style="color:var(--mute);font-size:14px;margin-bottom:6px">Connects to (tap to jump)</div><div class="chips" id="cx"></div></div>
+    <label class="pick">Simulate a scan<select id="sel"></select></label>
+    <p style="margin:0;font-size:13px;color:var(--mute)">Drag to orbit, pinch or scroll to zoom, tap any member to select it.</p>
+  </section>
+  <div class="view" id="view"><div class="msg" id="vmsg">Loading 3D model…</div>
+    <div class="legend"><span><i style="background:var(--or)"></i>This piece</span><span><i style="background:var(--bl)"></i>Connects to it</span><span><i style="background:#9aa3ab"></i>Rest of frame</span></div>
+  </div>
+</main>
+
+<style>
+#tags{display:none;padding:20px max(4vw,14px) 40px}
+.setup{display:grid;gap:8px;max-width:760px;margin-bottom:18px}
+.setup .row{display:flex;gap:8px;flex-wrap:wrap}.setup input{flex:1 1 320px}
+.setup button{min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.setup p{margin:0;font-size:14px;color:var(--mute)}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.qt{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:center;border:2px solid var(--ink);border-radius:10px;padding:10px;background:#fff;color:#16191c;break-inside:avoid;position:relative}
+.qt .q{width:112px;height:112px;display:grid;place-items:center;background:#fff}
+.qt .q img,.qt .q canvas{width:112px!important;height:112px!important}
+.qt b{display:block;font-size:40px;line-height:1}
+.qt span{display:block;font-size:13px;line-height:1.35}
+.qt::before{content:"";position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;border:2px solid #16191c}
+@media print{header,.setup{display:none!important}#tags{display:block!important;padding:0}#site{display:none!important}.sheet{grid-template-columns:repeat(3,1fr)}}
+</style>
+<section id="tags">
+  <div class="setup">
+    <label for="base"><b>Link the QR codes open</b></label>
+    <div class="row"><input id="base" placeholder="Paste this page's share link"><button id="saveB" type="button">Update tags</button></div>
+    <p>Each code opens this page with the piece selected. Print with your browser's print command on this page's own tab: tags lay out 3 across. In real use these go on metal tags wired to each piece after paint or galv.</p>
+  </div>
+  <div class="sheet" id="sheet"></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const DEFAULT_BASE = "https://futuresedge-wq.github.io/steel-locator/";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ftin = f => { const t = Math.round(f*12); return `${Math.floor(t/12)}'-${t%12}"`; };
+
+/* ---- sample frame (stands in for the IFC data) ---- */
+const GX = {A:0,B:25,C:50}, GY = {1:0,2:20,3:40,4:60};
+const LV = [
+  {n:'Level 2',p:'2',e:12,b:'W12x26',g:'W16x31',bd:1.0,gd:1.33,dwg:'E-201'},
+  {n:'Roof',p:'R',e:24,b:'W12x19',g:'W14x22',bd:1.0,gd:1.17,dwg:'E-301'}];
+const P = [];
+let n = 1;
+for (const l of [1,2,3,4]) for (const g of ['A','B','C'])
+  P.push({m:'C-'+n++,k:'Column',s:'W10x33',a:[GX[g],GY[l]],b:[GX[g],GY[l]],z0:0,z1:24,len:24,
+    short:`Grid ${g}-${l} · base to roof`,
+    where:`Stands at grid ${g}-${l}, base plate at 0'-0" up to roof 24'-0"`,
+    tos:"24'-0\" (top of column)",bolts:'4 anchor rods, 3/4" dia.',dwg:'E-101'});
+for (const v of LV) {
+  let i = 1, j = 1;
+  for (const l of [1,2,3,4]) for (const [g1,g2] of [['A','B'],['B','C']])
+    P.push({m:`${v.p}B-${i++}`,k:'Beam',s:v.b,d:v.bd,a:[GX[g1],GY[l]],b:[GX[g2],GY[l]],e:v.e,len:25,
+      short:`${v.n} · Line ${l}, ${g1} to ${g2}`,
+      where:`${v.n}, on Line ${l}, between Grid ${g1} and Grid ${g2}`,
+      tos:ftin(v.e),bolts:'8 × 3/4" A325 (4 each end)',dwg:v.dwg});
+  for (const g of ['A','B','C']) for (const [l1,l2] of [[1,2],[2,3],[3,4]])
+    P.push({m:`${v.p}G-${j++}`,k:'Girder',s:v.g,d:v.gd,a:[GX[g],GY[l1]],b:[GX[g],GY[l2]],e:v.e,len:20,
+      short:`${v.n} · Grid ${g}, Line ${l1} to ${l2}`,
+      where:`${v.n}, on Grid ${g}, between Line ${l1} and Line ${l2}`,
+      tos:ftin(v.e),bolts:'12 × 3/4" A325 (6 each end)',dwg:v.dwg});
+}
+const same = (p,q) => p[0]===q[0] && p[1]===q[1];
+const byM = Object.fromEntries(P.map(p => [p.m,p]));
+for (const p of P) {
+  p.cx = p.k === 'Column'
+    ? P.filter(q => q.k !== 'Column' && (same(q.a,p.a) || same(q.b,p.a))).map(q => q.m)
+    : P.filter(q => q.k === 'Column' && (same(q.a,p.a) || same(q.a,p.b))).map(q => q.m);
+}
+
+/* ---- site card ---- */
+$('sel').innerHTML = P.map(p => `<option value="${esc(p.m)}">${esc(p.m)} — ${esc(p.short)}</option>`).join('');
+$('sel').addEventListener('change', e => { location.hash = e.target.value; });
+let cur = null;
+function showCard(p) {
+  $('pm').textContent = p.m;
+  $('pw').textContent = p.where;
+  $('det').innerHTML = [['Member',p.k],['Size',p.s],['Length',ftin(p.len)],['Top of steel',p.tos],['Bolts',p.bolts],['Drawing',p.dwg+' (erection plan)']]
+    .map(([a,b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+  $('cx').innerHTML = p.cx.map(m => `<a href="#${esc(m)}">${esc(m)}</a>`).join('');
+  $('sel').value = p.m;
+}
+
+/* ---- routing ---- */
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const tags = h === 'tags';
+  $('site').style.display = tags ? 'none' : '';
+  $('tags').style.display = tags ? 'block' : 'none';
+  $('tSite').classList.toggle('on', !tags); $('tTags').classList.toggle('on', tags);
+  if (tags) { drawTags(); return; }
+  const p = byM[h] || byM[cur] || byM['2G-4'];
+  cur = p.m; showCard(p); if (scene) select(p, true); else resize && resize();
+}
+
+/* ---- QR tags ---- */
+let base = DEFAULT_BASE;
+try { base = localStorage.getItem('qrBase') || base; } catch (e) {}
+$('base').value = base;
+$('saveB').addEventListener('click', () => {
+  base = $('base').value.trim();
+  try { localStorage.setItem('qrBase', base); } catch (e) {}
+  drawTags();
+});
+function drawTags() {
+  $('sheet').innerHTML = P.map((p,i) => `<div class="qt"><div class="q" id="q${i}"></div><div><b class="mk">${esc(p.m)}</b><span>${esc(p.s)} · ${esc(ftin(p.len))}</span><span>${esc(p.short)}</span><span>Job 1042 · ${esc(p.dwg)}</span></div></div>`).join('');
+  const root = base.replace(/#.*$/, '');
+  P.forEach((p,i) => {
+    const el = $('q'+i);
+    if (!root || typeof QRCode === 'undefined') { el.textContent = root ? 'QR library did not load' : 'Add link above'; el.style.fontSize = '12px'; el.style.textAlign = 'center'; return; }
+    new QRCode(el, {text: root + '#' + p.m, width: 224, height: 224, correctLevel: QRCode.CorrectLevel.M});
+  });
+}
+
+/* ---- 3D model ---- */
+let scene, cam, ren, ctl, meshes = {}, resize, anim = null;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function build() {
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) { $('vmsg').textContent = '3D viewer could not load. The tag details still work.'; return; }
+  $('vmsg').remove();
+  const box = $('view');
+  ren = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  box.prepend(ren.domElement);
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(40, 1, 0.5, 600);
+  ctl = new THREE.OrbitControls(cam, ren.domElement);
+  ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.49;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9096, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(40, 80, 30); scene.add(sun);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(70, 0.5, 80), new THREE.MeshStandardMaterial({color: 0xc9ced3, roughness: 1}));
+  slab.position.set(25, -0.25, 30); scene.add(slab);
+  const gl = new THREE.LineBasicMaterial({color: 0x6b7480});
+  const line = (a, b) => scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), gl));
+  const bubble = (t, x, z) => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#16191c'; g.stroke();
+    g.fillStyle = '#16191c'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 64, 68);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c)})); s.scale.set(4, 4, 1); s.position.set(x, 2, z); scene.add(s);
+  };
+  for (const [g, x] of Object.entries(GX)) { line([x, 0.02, -8], [x, 0.02, 68]); bubble(g, x, -10); }
+  for (const [l, z] of Object.entries(GY)) { line([-8, 0.02, z], [58, 0.02, z]); bubble(l, -10, z); }
+  for (const p of P) {
+    let geo, pos;
+    if (p.k === 'Column') { geo = new THREE.BoxGeometry(0.85, 24, 0.85); pos = [p.a[0], 12, p.a[1]]; }
+    else {
+      const dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1];
+      geo = dx ? new THREE.BoxGeometry(Math.abs(dx) - 0.85, p.d, 0.6) : new THREE.BoxGeometry(0.6, p.d, Math.abs(dz) - 0.85);
+      pos = [(p.a[0] + p.b[0]) / 2, p.e - p.d / 2, (p.a[1] + p.b[1]) / 2];
+    }
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x9aa3ab, roughness: 0.6, metalness: 0.2, transparent: true}));
+    m.position.set(...pos); m.userData.m = p.m; scene.add(m); meshes[p.m] = m;
+  }
+  resize = () => { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const ro = new ResizeObserver(resize); ro.observe(box); resize();
+  let down = null;
+  ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  ren.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const r = ren.domElement.getBoundingClientRect();
+    const v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    const ray = new THREE.Raycaster(); ray.setFromCamera(v, cam);
+    const hit = ray.intersectObjects(Object.values(meshes))[0];
+    if (hit) location.hash = hit.object.userData.m;
+  });
+  cam.position.set(95, 60, 110); ctl.target.set(25, 10, 30);
+  ren.setAnimationLoop(t => {
+    if (anim) {
+      const k = Math.min(1, (t - anim.t0) / 700), s = k * k * (3 - 2 * k);
+      cam.position.lerpVectors(anim.c0, anim.c1, s); ctl.target.lerpVectors(anim.g0, anim.g1, s);
+      if (k === 1) anim = null;
+    }
+    ctl.update(); ren.render(scene, cam);
+  });
+  select(byM[cur], false);
+}
+function select(p, move) {
+  const near = new Set(p.cx);
+  for (const [m, mesh] of Object.entries(meshes)) {
+    const mat = mesh.material;
+    if (m === p.m) { mat.color.set(0xf26a1b); mat.emissive.set(0x7a2a00); mat.opacity = 1; }
+    else if (near.has(m)) { mat.color.set(0x2f6f93); mat.emissive.set(0x000000); mat.opacity = 0.95; }
+    else { mat.color.set(0x9aa3ab); mat.emissive.set(0x000000); mat.opacity = 0.28; }
+  }
+  const g1 = meshes[p.m].position.clone();
+  const c1 = g1.clone().add(new THREE.Vector3(34, 24, 42));
+  if (move && !reduce) anim = {t0: performance.now(), c0: cam.position.clone(), c1, g0: ctl.target.clone(), g1};
+  else { cam.position.copy(c1); ctl.target.copy(g1); }
+}
+
+addEventListener('hashchange', route);
+route();
+build();
+}
+</script>
+</body>
+</html>
